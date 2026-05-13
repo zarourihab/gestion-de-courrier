@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <rect width="100" height="100" fill="white"/>
+  <!-- Moroccan royal coat of arms representation -->
+  <!-- Outer circle -->
+  <circle cx="50" cy="50" r="44" fill="none" stroke="#8B0000" stroke-width="1.5"/>
+  <!-- Shield body -->
+  <path d="M30,35 Q30,70 50,80 Q70,70 70,35 Q60,30 50,28 Q40,30 30,35Z" fill="#006233" stroke="#8B0000" stroke-width="1"/>
+  <!-- Star/pentagram in center -->
+  <polygon points="50,38 53,48 63,48 55,54 58,64 50,58 42,64 45,54 37,48 47,48" fill="#C09000" stroke="#8B0000" stroke-width="0.5"/>
+  <!-- Crescent -->
+  <path d="M40,30 Q50,22 60,30 Q52,24 44,30Z" fill="#8B0000"/>
+  <!-- Lions (simplified) -->
+  <ellipse cx="27" cy="45" rx="7" ry="9" fill="#C09000" opacity="0.8"/>
+  <ellipse cx="73" cy="45" rx="7" ry="9" fill="#C09000" opacity="0.8"/>
+  <!-- Eagle top (simplified) -->
+  <ellipse cx="50" cy="22" rx="10" ry="6" fill="#8B6914" opacity="0.7"/>
+  <text x="50" y="95" font-family="Arial" font-size="7" text-anchor="middle" fill="#003366" font-weight="bold">المملكة المغربية</text>
+</svg>
