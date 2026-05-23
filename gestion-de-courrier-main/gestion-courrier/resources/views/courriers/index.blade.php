@@ -15,19 +15,20 @@
         <label>Statut :</label>
         <select name="status" style="height:32px; padding:4px 8px; border:1px solid #c0d4e8; border-radius:3px; font-size:13px;">
             <option value="">Tous</option>
-            <option value="en_attente"        {{ request('status') == 'en_attente'        ? 'selected' : '' }}>En attente</option>
+            <option value="en_attente"        {{ request('status') == 'en_attente'        ? 'selected' : '' }}>En attente / En cours</option>
             <option value="recu_subdivision"  {{ request('status') == 'recu_subdivision'  ? 'selected' : '' }}>Reçu subdivision</option>
             <option value="reaffecte"         {{ request('status') == 'reaffecte'         ? 'selected' : '' }}>Réaffecté</option>
             <option value="recu_gestionnaire" {{ request('status') == 'recu_gestionnaire' ? 'selected' : '' }}>Reçu gestionnaire</option>
-            <option value="traite"            {{ request('status') == 'traite'            ? 'selected' : '' }}>Traité</option>
+            <option value="en_cours"          {{ request('status') == 'en_cours'          ? 'selected' : '' }}>En cours de traitement</option>
+            <option value="traite"            {{ request('status') == 'traite'            ? 'selected' : '' }}>Traité / Archivé</option>
             <option value="rejete"            {{ request('status') == 'rejete'            ? 'selected' : '' }}>Rejeté</option>
-            <option value="retrait"           {{ request('status') == 'retrait'           ? 'selected' : '' }}>Archivé</option>
         </select>
         <button type="submit" class="btn btn-primary">🔍 Chercher</button>
         <a href="{{ route('courriers.index') }}" class="btn">✕ Effacer</a>
         <a href="{{ route('courriers.create') }}" class="btn btn-success" style="margin-left:auto;">+ Nouveau courrier</a>
     </form>
 </div>
+
 
 <div class="info-line">
     Total : <strong>{{ $courriers->total() }}</strong> courrier(s)

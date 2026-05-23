@@ -15,9 +15,19 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         // ─── Enregistrer l'alias 'role' ─────────────────────────────────
         $middleware->alias([
-            'role' => \App\Http\Middleware\CheckRole::class,
+            'role'       => \App\Http\Middleware\CheckRole::class,
+            'admin.auth' => \App\Http\Middleware\AdminMiddleware::class,
+            'app.auth'   => \App\Http\Middleware\AppAuth::class,
+        ]);
+        // ─── Exclure la déconnexion admin du CSRF ───────────────────────
+        $middleware->validateCsrfTokens(except: [
+            'admin/logout',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // Rediriger vers le login au lieu d'afficher la page 419
+        $exceptions->render(function (\Illuminate\Session\TokenMismatchException $e, \Illuminate\Http\Request $request) {
+            return redirect()->route('login')
+                ->withErrors(['login' => 'Votre session a expiré. Veuillez vous reconnecter.']);
+        });
     })->create();

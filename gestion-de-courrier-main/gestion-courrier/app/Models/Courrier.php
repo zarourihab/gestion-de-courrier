@@ -14,7 +14,7 @@ class Courrier extends Model
         'destination', 'nom_prenom', 'cin', 'adresse', 'ville',
         'type_courrier', 'type_attestation', 'impots_concernes',
         'annees_concernees', 'objet', 'remarque', 'reponse_au',
-        'date_reception', 'status',
+        'date_reception', 'status', 'assigned_role', 'assigned_unit',
     ];
 
     protected $casts = [
@@ -97,6 +97,7 @@ class Courrier extends Model
             'recu_subdivision' => 'Reçu (Subdivision)',
             'reaffecte'        => 'Réaffecté',
             'recu_gestionnaire'=> 'Reçu (Gestionnaire)',
+            'en_cours'         => 'En cours de traitement',
             'traite'           => 'Traité',
             'rejete'           => 'Rejeté',
             'retrait'          => 'Archivé / Retiré',
@@ -111,6 +112,7 @@ class Courrier extends Model
             'recu_subdivision' => 'badge-info',
             'reaffecte'        => 'badge-secondary',
             'recu_gestionnaire'=> 'badge-primary',
+            'en_cours'         => 'badge-en-cours',
             'traite'           => 'badge-success',
             'rejete'           => 'badge-danger',
             'retrait'          => 'badge-dark',

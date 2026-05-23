@@ -148,27 +148,98 @@
     <div class="alert-success">{{ session('success') }}</div>
 @endif
 
+{{-- ── EXPORT EXCEL AVEC FILTRES ─────────────────────────────────────── --}}
+@php
+    $exportRole = Auth::user()?->role ?? (session('admin_logged_in') ? 'superadmin' : null);
+    $exportRoute = match(true) {
+        in_array($exportRole, ['chef_service','chef_subdivision','chef_section']) => route('export.chef'),
+        $exportRole === 'gestionnaire' => route('export.gestionnaire'),
+        default => route('export.general'),
+    };
+@endphp
+
+<div style="background:white; border:1px solid #AED581; border-radius:8px;
+            margin-bottom:22px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.07);">
+
+    {{-- En-tête --}}
+    <div style="background:linear-gradient(90deg,#217346,#2E7D32); padding:11px 18px;
+                display:flex; align-items:center; gap:10px;">
+        <span style="font-size:20px;">📊</span>
+        <span style="font-weight:700; color:white; font-size:14px; letter-spacing:.3px;">
+            Exporter les données en Excel
+        </span>
+        <span style="margin-left:auto; font-size:11px; color:#C8E6C9;">
+            Format CSV · {{ now()->format('d/m/Y') }}
+        </span>
+    </div>
+
+    {{-- Formulaire --}}
+    <form method="GET" action="{{ $exportRoute }}"
+          style="padding:16px 20px; display:flex; flex-wrap:wrap; gap:16px; align-items:flex-end;">
+
+        {{-- Du --}}
+        <div style="display:flex; flex-direction:column; gap:4px;">
+            <label style="font-size:12px; font-weight:700; color:#2E7D32;">📅 Du</label>
+            <input type="date" name="date_debut"
+                   style="height:34px; padding:4px 10px; border:1px solid #AED581;
+                          border-radius:4px; font-size:13px; background:#F9FBE7; min-width:150px;">
+        </div>
+
+        {{-- Au --}}
+        <div style="display:flex; flex-direction:column; gap:4px;">
+            <label style="font-size:12px; font-weight:700; color:#2E7D32;">📅 Au</label>
+            <input type="date" name="date_fin"
+                   style="height:34px; padding:4px 10px; border:1px solid #AED581;
+                          border-radius:4px; font-size:13px; background:#F9FBE7; min-width:150px;">
+        </div>
+
+        {{-- Type de courrier (statut) --}}
+        <div style="display:flex; flex-direction:column; gap:4px;">
+            <label style="font-size:12px; font-weight:700; color:#2E7D32;">📋 Type de courrier</label>
+            <select name="status"
+                    style="height:34px; padding:4px 10px; border:1px solid #AED581;
+                           border-radius:4px; font-size:13px; background:#F9FBE7; min-width:200px;">
+                <option value="">— Tous les courriers —</option>
+                <option value="traite">✅ Courriers traités</option>
+                <option value="rejete">❌ Courriers rejetés</option>
+                <option value="en_attente">⏳ Courriers en attente</option>
+                <option value="reaffecte">🔄 Courriers réaffectés</option>
+            </select>
+        </div>
+
+        {{-- Bouton --}}
+        <button type="submit"
+                style="height:34px; padding:0 22px; background:#217346; color:white; border:none;
+                       border-radius:4px; font-size:13px; font-weight:700; cursor:pointer;
+                       display:flex; align-items:center; gap:7px; align-self:flex-end;">
+            ⬇️ Générer le fichier Excel
+        </button>
+
+    </form>
+</div>
+{{-- ────────────────────────────────────────────────────────────────────── --}}
+
 <!-- STATISTIQUES -->
 <div class="stats-grid">
     <div class="stat-card blue">
         <div class="ico">📨</div>
         <div class="num">{{ $stats['total'] }}</div>
-        <div class="lbl">Total courriers</div>
+        <div class="lbl">Total courriers arrives</div>
     </div>
     <div class="stat-card orange">
         <div class="ico">⏳</div>
         <div class="num">{{ $stats['attente'] }}</div>
-        <div class="lbl">En attente</div>
+        <div class="lbl">En attente / En cours</div>
     </div>
     <div class="stat-card green">
         <div class="ico">✅</div>
         <div class="num">{{ $stats['traite'] }}</div>
-        <div class="lbl">Traités / Archivés</div>
+        <div class="lbl">Courriers traités</div>
     </div>
     <div class="stat-card red">
         <div class="ico">❌</div>
         <div class="num">{{ $stats['rejete'] }}</div>
-        <div class="lbl">Rejetés</div>
+        <div class="lbl">Courriers rejetés</div>
     </div>
 </div>
 
@@ -240,7 +311,6 @@
 <div class="card">
     <h3 style="font-size:15px; color:#0277BD; margin-bottom:15px; display:flex; align-items:center; gap:8px;">
         📊 Derniers courriers enregistrés
-        <a href="{{ route('courriers.index') }}" style="margin-left:auto; font-size:12px; color:#0277BD; text-decoration:none; background:#E1F5FE; padding:4px 10px; border-radius:3px;">Voir tous →</a>
     </h3>
     <table class="tbl">
         <thead>

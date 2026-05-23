@@ -4,28 +4,29 @@ namespace App\Http\Controllers;
 
 use App\Models\Courrier;
 use App\Models\Traitement;
+use App\Models\Parametre;
 use Illuminate\Http\Request;
 
 class TraitementController extends Controller
 {
-    private static array $docsLivres = [
-        'Attestation', 'Remise gracieuse', 'Remboursement', 'CNI',
-        'ATTESTATION TP EXO', 'Exonération', 'Dégrèvement', 'ATTESTATION TP',
-        'ATTESTATION REVENU', 'Restitution', 'PPA',
-    ];
+    private function getDocsLivres(): array
+    {
+        $vals = Parametre::valeurs('document_livre');
+        return $vals ?: ['Attestation', 'PPA', 'Certificat', 'Récépissé', 'Copie dossier', 'Avis d\'imposition', 'Décision', 'Lettre de réponse'];
+    }
 
-    private static array $motifsRejet = [
-        'INSUFISANCE DE PAYEMENT',
-        'ABSENCE DU DOSSIER PHYSIQUE',
-        'MANQUE DE PIECES JUSTIFICATIVES',
-        'DECLARATIONS MANQUENTES',
-    ];
+    private function getMotifsRejet(): array
+    {
+        $vals = Parametre::valeurs('motif_rejet');
+        return $vals ?: ['INSUFISANCE DE PAYEMENT', 'ABSENCE DU DOSSIER PHYSIQUE', 'MANQUE DE PIECES JUSTIFICATIVES', 'DECLARATIONS MANQUENTES'];
+    }
 
     // Courriers disponibles pour traitement = tout sauf en_attente et retrait
     private static array $statusTraitables = [
         'recu_subdivision',
         'reaffecte',
         'recu_gestionnaire',
+        'en_cours',
     ];
 
     public function index(Request $request)
@@ -58,8 +59,8 @@ class TraitementController extends Controller
         return view('courriers.traitement', [
             'courrier'    => $courrier,
             'notFound'    => $notFound,
-            'docsLivres'  => self::$docsLivres,
-            'motifsRejet' => self::$motifsRejet,
+            'docsLivres'  => $this->getDocsLivres(),
+            'motifsRejet' => $this->getMotifsRejet(),
             'destinations'=> CourrierController::$destinations,
         ]);
     }
@@ -76,8 +77,8 @@ class TraitementController extends Controller
         return view('courriers.traitement', [
             'courrier'    => $courrier,
             'notFound'    => false,
-            'docsLivres'  => self::$docsLivres,
-            'motifsRejet' => self::$motifsRejet,
+            'docsLivres'  => $this->getDocsLivres(),
+            'motifsRejet' => $this->getMotifsRejet(),
             'destinations'=> CourrierController::$destinations,
         ]);
     }
@@ -88,9 +89,10 @@ class TraitementController extends Controller
 
         $courrier = Courrier::findOrFail($id);
 
-        if ($request->decision === 'suspendre') {
+        if ($request->action_finale === 'suspendre') {
+            $courrier->update(['status' => 'en_cours']);
             return redirect()->route('traitement.index')
-                             ->with('success', "Courrier {$courrier->numero_ordre}/{$courrier->annee} suspendu.");
+                             ->with('success', "Courrier {$courrier->numero_ordre}/{$courrier->annee} suspendu — statut : En cours de traitement.");
         }
 
         if ($request->decision === 'traite') {

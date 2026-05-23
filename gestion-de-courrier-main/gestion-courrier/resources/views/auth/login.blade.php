@@ -146,9 +146,9 @@ body {
     <div class="login-subtitle">Veuillez vous connecter pour accéder à l'application</div>
     <hr class="divider">
 
-    @if ($errors->any())
+    @if ($errors->has('login'))
         <div class="error-msg">
-            Email ou mot de passe incorrect. Veuillez réessayer.
+            {{ $errors->first('login') }}
         </div>
     @endif
 
@@ -162,9 +162,9 @@ body {
         @csrf
 
         <div class="form-group">
-            <label for="email">Adresse email</label>
-            <input type="email" id="email" name="email" value="{{ old('email') }}"
-                   required autofocus placeholder="exemple@impots.ma">
+            <label for="login">Identifiant / Email</label>
+            <input type="text" id="login" name="login" value="{{ old('login') }}"
+                   required autofocus placeholder="Identifiant ou adresse email">
         </div>
 
         <div class="form-group">

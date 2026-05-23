@@ -26,6 +26,10 @@ body {
     background: #0277BD;
     flex-shrink: 0;
     padding: 0;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
 }
 
 .sidebar-section {
@@ -215,6 +219,7 @@ body {
 .badge-dark      { background: #d6d8db; color: #1b1e21; }
 .badge-secondary { background: #e2e3e5; color: #383d41; }
 .badge-primary   { background: #E1F5FE; color: #014361; }
+.badge-en-cours  { background: #fff0b3; color: #7a5c00; border: 1px solid #f0c000; }
 
 .search-bar {
     background: white;
@@ -283,12 +288,37 @@ body {
 
     <!-- SIDEBAR -->
     <aside class="sidebar">
+    @php
+        $userRole  = Auth::user()?->role ?? (session('admin_logged_in') ? 'superadmin' : null);
+        $isChef    = in_array($userRole, ['chef_service', 'chef_subdivision', 'chef_section']);
+        $chefLabels = [
+            'chef_service'     => ['icon' => '👔', 'label' => 'Chef de Service'],
+            'chef_subdivision' => ['icon' => '🏢', 'label' => 'Chef de Subdivision'],
+            'chef_section'     => ['icon' => '📁', 'label' => 'Chef de Section'],
+        ];
+    @endphp
 
+        {{-- NAVIGATION COMMUNE --}}
         <div class="sidebar-section" style="margin-top:10px;">Navigation</div>
         <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}">
             <span class="icon">🏠</span> Tableau de bord
         </a>
 
+        @if($isChef)
+        {{-- ══ MENU POUR CHEFS ══ --}}
+        <div class="sidebar-section">Mes Courriers</div>
+        <a href="{{ route('chef.index') }}" class="{{ request()->routeIs('chef.*') ? 'active' : '' }}">
+            <span class="icon">{{ $chefLabels[$userRole]['icon'] ?? '👤' }}</span>
+            {{ $chefLabels[$userRole]['label'] ?? 'Mes courriers' }}
+        </a>
+
+        <div class="sidebar-section">Consultation</div>
+        <a href="{{ route('suivi.index') }}" class="{{ request()->routeIs('suivi.*') ? 'active' : '' }}">
+            <span class="icon">🔍</span> Suivi du courrier
+        </a>
+
+        @else
+        {{-- ══ MENU STANDARD (accueil, gestionnaire, admin) ══ --}}
         <div class="sidebar-section">Courrier Arrivé</div>
         <a href="{{ route('courriers.create') }}" class="{{ request()->routeIs('courriers.create') ? 'active' : '' }}">
             <span class="icon">✉</span> Enregistrer courrier
@@ -298,9 +328,6 @@ body {
         </a>
 
         <div class="sidebar-section">Workflow</div>
-        <a href="{{ route('reception.index') }}" class="{{ request()->routeIs('reception.*') ? 'active' : '' }}">
-            <span class="icon">📥</span> Réception
-        </a>
         <a href="{{ route('reaffectation.index') }}" class="{{ request()->routeIs('reaffectation.*') ? 'active' : '' }}">
             <span class="icon">🔄</span> Réaffectation
         </a>
@@ -318,14 +345,23 @@ body {
         <a href="{{ route('courriers.archived') }}" class="{{ request()->routeIs('courriers.archived') ? 'active' : '' }}">
             <span class="icon">🗄</span> Archives
         </a>
-        <a href="{{ route('courriers.index') }}" class="{{ request()->routeIs('courriers.index') ? 'active' : '' }}">
-            <span class="icon">📊</span> Tous les courriers
-        </a>
+        @endif
 
         <div class="sidebar-user">
             <div class="uname">
                 Connecté :
-                <strong>{{ Auth::user()->name ?? 'Utilisateur' }}</strong>
+                <strong>{{ Auth::user()->name ?? session('admin_login', 'Utilisateur') }}</strong>
+                @if($userRole && $userRole !== 'superadmin')
+                <span style="display:inline-block; background:#F97316; color:white; font-size:9px; font-weight:bold;
+                             padding:1px 6px; border-radius:8px; margin-top:3px;">
+                    @if($isChef) {{ $chefLabels[$userRole]['icon'] ?? '' }}
+                    @elseif($userRole === 'gestionnaire') 📋
+                    @elseif($userRole === 'accueil') 🖥
+                    @elseif($userRole === 'admin') ⚙️
+                    @endif
+                    {{ ucfirst(str_replace('_', ' ', $userRole)) }}
+                </span>
+                @endif
             </div>
             <form method="POST" action="{{ route('logout') }}">
                 @csrf

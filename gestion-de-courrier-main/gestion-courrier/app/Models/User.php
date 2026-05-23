@@ -32,6 +32,9 @@ class User extends Authenticatable
         'password',
         'role',
         'unite',
+        'bureau_ordre',
+        'forcer_retrait',
+        'deuxieme_us',
     ];
 
     protected $hidden = [

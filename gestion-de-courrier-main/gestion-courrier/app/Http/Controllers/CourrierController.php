@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Courrier;
+use App\Models\Parametre;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 
@@ -27,27 +28,80 @@ class CourrierController extends Controller
         'ATTESTATION IPPA', 'ATTESTATION REVENU', 'ATTESTATION TP EXO', 'ATTESTATION TP',
     ];
 
-    public static array $impots = ['IS', 'TVA', 'IR', 'TP', 'TSC/TH'];
+    public static array $impots = ['IS', 'TVA', 'IR', 'TP', 'TSC/TH', 'Stylo'];
 
     // ── Dashboard ─────────────────────────────────────────────────────────────
 
     public function dashboard()
     {
-        $stats = [
-            'total'     => Courrier::count(),
-            'attente'   => Courrier::enAttente()->count(),
-            'traite'    => Courrier::traite()->count() + Courrier::archive()->count(),
-            'rejete'    => Courrier::rejete()->count(),
-        ];
-        $recents = Courrier::latest()->take(10)->get();
+        $user      = \Illuminate\Support\Facades\Auth::user();
+        $role      = $user?->role;
+        $unite     = $user?->unite;
+        $chefRoles = ['chef_service', 'chef_subdivision', 'chef_section'];
 
-        return view('dashboard', compact('stats', 'recents'));
+        // Dashboard personnalisé pour les chefs
+        if ($role && in_array($role, $chefRoles)) {
+            $mesQuery = Courrier::where('assigned_role', $role)
+                ->where(function ($q) use ($unite) {
+                    $q->whereNull('assigned_unit');
+                    if ($unite) {
+                        $q->orWhere('assigned_unit', $unite);
+                    }
+                });
+
+            $stats = [
+                'total'    => (clone $mesQuery)->count(),
+                'attente'  => (clone $mesQuery)->whereNotIn('status', ['traite', 'rejete', 'retrait'])->count(),
+                'traite'   => (clone $mesQuery)->where('status', 'traite')->count(),
+                'rejete'   => (clone $mesQuery)->where('status', 'rejete')->count(),
+            ];
+
+            $recents = (clone $mesQuery)
+                ->whereNotIn('status', ['traite', 'rejete', 'retrait'])
+                ->latest()
+                ->take(10)
+                ->get();
+
+            $roleLabels = [
+                'chef_service'     => 'Chef de Service',
+                'chef_subdivision' => 'Chef de Subdivision',
+                'chef_section'     => 'Chef de Section',
+            ];
+            $roleLabel = $roleLabels[$role] ?? $role;
+            $roleIcon  = ['chef_service' => '👔', 'chef_subdivision' => '🏢', 'chef_section' => '📁'][$role] ?? '👤';
+
+            return view('chef.dashboard', compact('stats', 'recents', 'roleLabel', 'roleIcon', 'unite'));
+        }
+
+        // Dashboard global pour accueil / gestionnaire / admin
+        $stats = [
+            'total'   => Courrier::count(),
+            'attente' => Courrier::whereIn('status', [
+                             'en_attente', 'recu_subdivision',
+                             'reaffecte', 'recu_gestionnaire', 'en_cours',
+                         ])->count(),
+            'traite'  => Courrier::traite()->count() + Courrier::archive()->count(),
+            'rejete'  => Courrier::rejete()->count(),
+        ];
+        $recents       = Courrier::latest()->take(10)->get();
+        $typesCourrier = Parametre::where('type', 'type_courrier')->orderBy('ordre')->orderBy('id')->pluck('valeur')->toArray();
+
+        return view('dashboard', compact('stats', 'recents', 'typesCourrier'));
     }
 
     // ── Liste / Recherche ─────────────────────────────────────────────────────
 
     public function index(Request $request)
     {
+        $user  = \Illuminate\Support\Facades\Auth::user();
+        $role  = $user?->role;
+        $chefRoles = ['chef_service', 'chef_subdivision', 'chef_section'];
+
+        // Si c'est un chef : le rediriger vers ses courriers assignés uniquement
+        if ($role && in_array($role, $chefRoles)) {
+            return redirect()->route('chef.index');
+        }
+
         $query = Courrier::query();
 
         if ($request->filled('q')) {
@@ -61,7 +115,13 @@ class CourrierController extends Controller
         }
 
         if ($request->filled('status')) {
-            $query->where('status', $request->status);
+            if ($request->status === 'en_attente') {
+                $query->whereIn('status', ['en_attente', 'en_cours']);
+            } elseif (in_array($request->status, ['traite', 'retrait'])) {
+                $query->whereIn('status', ['traite', 'retrait']);
+            } else {
+                $query->where('status', $request->status);
+            }
         }
 
         if ($request->filled('type_courrier')) {
@@ -73,10 +133,24 @@ class CourrierController extends Controller
         return view('courriers.index', compact('courriers'));
     }
   
-public function arrive()
+public function arrive(Request $request)
 {
-    $courriers = Courrier::where('status', 'en_attente')->latest()->get();
+    $query = Courrier::whereIn('status', ['en_attente', 'reaffecte'])->with('receptions');
 
+    if ($request->filled('numero_ordre')) {
+        $query->where('numero_ordre', $request->numero_ordre);
+    }
+    if ($request->filled('annee')) {
+        $query->where('annee', $request->annee);
+    }
+    if ($request->filled('date_debut')) {
+        $query->whereDate('date_reception', '>=', $request->date_debut);
+    }
+    if ($request->filled('date_fin')) {
+        $query->whereDate('date_reception', '<=', $request->date_fin);
+    }
+
+    $courriers = $query->latest()->get();
     return view('courriers.arrive', compact('courriers'));
 }
 
@@ -84,7 +158,7 @@ public function arrive()
     public function archived(Request $request)
     {
         // Archives = courriers traités, rejetés OU retirés
-        $query = Courrier::whereIn('status', ['traite', 'rejete', 'retrait'])->with('retrait');
+        $query = Courrier::whereIn('status', ['traite', 'retrait'])->with('retrait');
 
         if ($request->filled('numero_ordre')) {
             $query->where('numero_ordre', $request->numero_ordre);
@@ -106,13 +180,89 @@ public function arrive()
         return view('courriers.archive', compact('courriers'));
     }
 
+    // ── Recherche AJAX contribuable (avec suivi complet) ──────────────────────
+
+    public function searchContribuable(Request $request)
+    {
+        $q = trim($request->get('q', ''));
+        if (mb_strlen($q) < 2) {
+            return response()->json([]);
+        }
+
+        $courriers = Courrier::where(function ($query) use ($q) {
+                $query->where('cin', 'like', "%{$q}%")
+                      ->orWhere('nom_prenom', 'like', "%{$q}%");
+            })
+            ->with(['receptions', 'reaffectations', 'traitements', 'retrait'])
+            ->latest()
+            ->get();
+
+        // Grouper par contribuable unique (CIN ou nom)
+        $grouped = $courriers->groupBy(function ($item) {
+            return strtoupper(trim($item->cin ?: $item->nom_prenom));
+        });
+
+        $results = $grouped->map(function ($group) {
+            $latest = $group->first();
+            return [
+                'cin'         => $latest->cin,
+                'nom_prenom'  => $latest->nom_prenom,
+                'adresse'     => $latest->adresse,
+                'ville'       => $latest->ville,
+                'identifiant' => $latest->identifiant,
+                'courriers'   => $group->map(function ($c) {
+                    return [
+                        'id'             => $c->id,
+                        'numero_ordre'   => $c->numero_ordre,
+                        'annee'          => $c->annee,
+                        'type_courrier'  => $c->type_courrier,
+                        'destination'    => $c->destination,
+                        'status'         => $c->status,
+                        'status_label'   => $c->statusLabel(),
+                        'status_badge'   => $c->statusBadgeClass(),
+                        'date_reception' => $c->date_reception?->format('d/m/Y'),
+                        'receptions'     => $c->receptions->map(fn($r) => [
+                            'date'  => \Carbon\Carbon::parse($r->date_reception)->format('d/m/Y'),
+                            'par'   => $r->recu_par,
+                            'unite' => $r->unite_structurelle,
+                        ])->values(),
+                        'reaffectations' => $c->reaffectations->map(fn($ra) => [
+                            'date'     => \Carbon\Carbon::parse($ra->date_reaffectation)->format('d/m/Y'),
+                            'par'      => $ra->reaffecte_par,
+                            'ancienne' => $ra->ancienne_affectation,
+                            'nouvelle' => $ra->nouvelle_affectation,
+                        ])->values(),
+                        'traitements'    => $c->traitements->map(fn($t) => [
+                            'date'      => \Carbon\Carbon::parse($t->date_traitement)->format('d/m/Y'),
+                            'decision'  => $t->decision,
+                            'par'       => $t->traite_par,
+                            'notes'     => $t->notes,
+                            'envoyer_a' => $t->envoyer_a,
+                            'motifs'    => $t->motifs_rejet,
+                        ])->values(),
+                        'retrait'        => $c->retrait ? [
+                            'date' => \Carbon\Carbon::parse($c->retrait->date_retrait)->format('d/m/Y'),
+                            'par'  => $c->retrait->livre_par ?? '',
+                            'mode' => $c->retrait->par_poste ? 'Par poste'
+                                    : ($c->retrait->mandataire_nom ? 'Mandataire : ' . $c->retrait->mandataire_nom
+                                    : 'À l\'intéressé'),
+                        ] : null,
+                    ];
+                })->values()->all(),
+            ];
+        })->take(8)->values();
+
+        return response()->json($results);
+    }
+
     // ── Enregistrement ────────────────────────────────────────────────────────
 
     public function create()
     {
+        $typesDB = Parametre::valeurs('type_courrier');
         return view('courriers.create', [
             'destinations'     => self::$destinations,
-            'typesCourrier'    => self::$typesCourrier,
+            'typesCourrier'    => $typesDB ?: self::$typesCourrier,
             'typesAttestation' => self::$typesAttestation,
             'impots'           => self::$impots,
         ]);
@@ -125,6 +275,41 @@ public function arrive()
             'type_courrier' => 'required|string',
             'destination'   => 'required|string',
         ]);
+
+        // ── Contrôle doublon exact ─────────────────────────────────────────────
+        // Doublon = même CIN + même type de courrier + même année
+        if (!empty($request->cin)) {
+            $doublon = Courrier::where('cin', strtoupper($request->cin))
+                ->where('type_courrier', $request->type_courrier)
+                ->where('annee', now()->year)
+                ->first();
+
+            if ($doublon) {
+                return back()
+                    ->withInput()
+                    ->with('doublon', $doublon)
+                    ->withErrors([
+                        'cin' => "Un courrier « {$request->type_courrier} » pour ce CIN existe déjà cette année (N° {$doublon->numero_ordre}/{$doublon->annee}).",
+                    ]);
+            }
+        }
+
+        // Contrôle doublon par nom exact (sans CIN)
+        if (empty($request->cin)) {
+            $doublonNom = Courrier::whereRaw('UPPER(nom_prenom) = ?', [strtoupper($request->nom_prenom)])
+                ->where('type_courrier', $request->type_courrier)
+                ->where('annee', now()->year)
+                ->first();
+
+            if ($doublonNom) {
+                return back()
+                    ->withInput()
+                    ->with('doublon', $doublonNom)
+                    ->withErrors([
+                        'nom_prenom' => "Un courrier « {$request->type_courrier} » pour ce contribuable existe déjà cette année (N° {$doublonNom->numero_ordre}/{$doublonNom->annee}).",
+                    ]);
+            }
+        }
 
         $courrier = Courrier::create([
             'numero_ordre'      => Courrier::nextNumeroOrdre(),
@@ -166,10 +351,11 @@ public function arrive()
     public function edit($id)
     {
         $courrier = Courrier::findOrFail($id);
+        $typesDB  = Parametre::valeurs('type_courrier');
         return view('courriers.edit', [
             'courrier'         => $courrier,
             'destinations'     => self::$destinations,
-            'typesCourrier'    => self::$typesCourrier,
+            'typesCourrier'    => $typesDB ?: self::$typesCourrier,
             'typesAttestation' => self::$typesAttestation,
             'impots'           => self::$impots,
         ]);

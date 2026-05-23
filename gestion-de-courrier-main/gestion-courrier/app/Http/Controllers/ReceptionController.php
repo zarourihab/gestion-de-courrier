@@ -10,8 +10,8 @@ class ReceptionController extends Controller
 {
     public function index(Request $request)
     {
-        // Montrer tous les courriers qui peuvent être réceptionnés
-        $query = Courrier::whereIn('status', ['en_attente', 'reaffecte'])->with('receptions');
+        // Uniquement les courriers en attente de première réception
+        $query = Courrier::where('status', 'en_attente')->with('receptions');
 
         if ($request->filled('numero_ordre')) {
             $query->where('numero_ordre', $request->numero_ordre);
@@ -62,8 +62,44 @@ class ReceptionController extends Controller
 
         $courrier->update(['status' => $nextStatus]);
 
-        return redirect()->route('reception.index')
+        return redirect()->route('courriers.arrive')
                          ->with('success', "Réception confirmée pour le courrier N° {$courrier->numero_ordre}/{$courrier->annee}.");
+    }
+
+    public function confirmerMultiple(Request $request)
+    {
+        $request->validate([
+            'ids'   => 'required|array|min:1',
+            'ids.*' => 'integer|exists:courriers,id',
+        ]);
+
+        $confirmed = 0;
+
+        foreach ($request->ids as $id) {
+            $courrier = Courrier::find($id);
+            if (!$courrier) continue;
+
+            $nextStatus = match($courrier->status) {
+                'en_attente' => 'recu_subdivision',
+                'reaffecte'  => 'recu_gestionnaire',
+                default      => null,
+            };
+
+            if (!$nextStatus) continue;
+
+            Reception::create([
+                'courrier_id'        => $courrier->id,
+                'date_reception'     => now()->toDateString(),
+                'recu_par'           => auth()->user()->name ?? 'BAC',
+                'unite_structurelle' => $courrier->destination,
+            ]);
+
+            $courrier->update(['status' => $nextStatus]);
+            $confirmed++;
+        }
+
+        return redirect()->route('courriers.arrive')
+            ->with('success', "{$confirmed} courrier(s) confirmé(s) avec succès.");
     }
 
     public function annuler($id)
@@ -78,6 +114,6 @@ class ReceptionController extends Controller
         };
 
         $courrier->update(['status' => $prevStatus]);
-        return redirect()->route('reception.index')->with('success', 'Réception annulée.');
+        return redirect()->route('courriers.arrive')->with('success', 'Réception annulée.');
     }
 }
