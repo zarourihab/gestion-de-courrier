@@ -2,7 +2,13 @@
 
 @section('content')
 
-<div class="page-title">🏠 Tableau de bord — {{ $roleIcon }} {{ $roleLabel }}</div>
+<div class="page-title">
+    🏠 {{ Auth::user()->name }}
+    <span style="font-size:13px; font-weight:normal; color:#0288D1; background:#E1F5FE;
+                 padding:2px 10px; border-radius:10px; margin-left:8px;">
+        {{ $roleIcon }} {{ $roleLabel }}
+    </span>
+</div>
 
 @if(session('success'))
     <div class="alert-success">{{ session('success') }}</div>
@@ -47,18 +53,36 @@
         ⚡ Accès rapides
     </h3>
     <div style="display:flex; gap:14px; flex-wrap:wrap;">
-        <a href="{{ route('chef.index') }}"
+        <a href="{{ route('courriers.arrive') }}"
            style="display:flex; flex-direction:column; align-items:center; padding:18px 28px;
                   background:#E3F2FD; border:1px solid #90CAF9; border-radius:8px;
                   text-decoration:none; color:#0277BD; font-weight:700; font-size:13px; gap:8px;
                   transition:all .15s;">
-            <span style="font-size:26px;">{{ $roleIcon }}</span>
-            Mes courriers
+            <span style="font-size:26px;">📨</span>
+            Courriers arrivés
             @if($stats['attente'] > 0)
                 <span style="background:#F97316; color:white; font-size:11px; padding:2px 8px; border-radius:10px;">
                     {{ $stats['attente'] }} en attente
                 </span>
             @endif
+        </a>
+
+        <a href="{{ route('reaffectation.index') }}"
+           style="display:flex; flex-direction:column; align-items:center; padding:18px 28px;
+                  background:#FFF3E0; border:1px solid #FFCC80; border-radius:8px;
+                  text-decoration:none; color:#E65100; font-weight:700; font-size:13px; gap:8px;
+                  transition:all .15s;">
+            <span style="font-size:26px;">🔄</span>
+            Réaffectation
+        </a>
+
+        <a href="{{ route('traitement.index') }}"
+           style="display:flex; flex-direction:column; align-items:center; padding:18px 28px;
+                  background:#E8F5E9; border:1px solid #A5D6A7; border-radius:8px;
+                  text-decoration:none; color:#2E7D32; font-weight:700; font-size:13px; gap:8px;
+                  transition:all .15s;">
+            <span style="font-size:26px;">📋</span>
+            Traitement
         </a>
 
         <a href="{{ route('suivi.index') }}"

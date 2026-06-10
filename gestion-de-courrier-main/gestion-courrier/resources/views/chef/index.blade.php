@@ -3,7 +3,11 @@
 @section('content')
 
 <div class="page-title">
-    {{ $roleIcon }} Mes Courriers — {{ $roleLabel }}
+    {{ $roleIcon }} {{ Auth::user()->name }}
+    <span style="font-size:13px; font-weight:normal; color:#0288D1; background:#E1F5FE;
+                 padding:2px 10px; border-radius:10px; margin-left:8px;">
+        {{ $roleLabel }}
+    </span>
 </div>
 
 @if(session('success'))

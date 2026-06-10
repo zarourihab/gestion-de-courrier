@@ -19,10 +19,26 @@ class ReaffectationController extends Controller
 
     public function index(Request $request)
     {
-        // Uniquement les courriers reçus et en attente de réaffectation
-        // Une fois réaffectés, ils disparaissent ici et apparaissent chez le destinataire
-        $query = Courrier::where('status', 'recu_subdivision')
-                         ->with('reaffectations');
+        $user      = auth()->user();
+        $role      = $user?->role;
+        $unite     = $user?->unite;
+        $isAdmin   = session('admin_logged_in');
+        $chefRoles = ['chef_service', 'chef_subdivision', 'chef_section'];
+
+        if (!$isAdmin && in_array($role, $chefRoles)) {
+            // Chef : voit ses courriers reçus/réaffectés qu'il peut encore réaffecter vers le bas
+            $query = Courrier::whereIn('status', ['reaffecte', 'recu_gestionnaire'])
+                             ->where('assigned_role', $role)
+                             ->where(function ($q) use ($unite) {
+                                 $q->whereNull('assigned_unit');
+                                 if ($unite) $q->orWhere('assigned_unit', $unite);
+                             })
+                             ->with('reaffectations');
+        } else {
+            // Admin / gestionnaire / accueil : courriers reçus en attente de réaffectation
+            $query = Courrier::where('status', 'recu_subdivision')
+                             ->with('reaffectations');
+        }
 
         if ($request->filled('numero_ordre')) {
             $query->where('numero_ordre', $request->numero_ordre);
@@ -32,7 +48,7 @@ class ReaffectationController extends Controller
         }
 
         $courriers = $query->latest()->get();
-        $orgUnits  = config('org_units');   // Unités structurelles organisées
+        $orgUnits  = config('org_units');
 
         return view('courriers.reaffectation', compact('courriers', 'orgUnits'));
     }

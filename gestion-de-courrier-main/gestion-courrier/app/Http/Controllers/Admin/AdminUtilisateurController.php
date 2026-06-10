@@ -87,7 +87,7 @@ class AdminUtilisateurController extends Controller
         $request->validate([
             'name'  => 'required|string|max:255',
             'email' => 'required|email|unique:users,email,' . $id,
-            'role'  => 'nullable|string|in:admin,gestionnaire,accueil',
+            'role'  => 'nullable|string|in:admin,gestionnaire,accueil,chef_service,chef_subdivision,chef_section',
         ]);
 
         $data = [

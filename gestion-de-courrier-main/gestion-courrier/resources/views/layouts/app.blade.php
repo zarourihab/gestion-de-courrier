@@ -304,29 +304,18 @@ body {
             <span class="icon">🏠</span> Tableau de bord
         </a>
 
-        @if($isChef)
-        {{-- ══ MENU POUR CHEFS ══ --}}
-        <div class="sidebar-section">Mes Courriers</div>
-        <a href="{{ route('chef.index') }}" class="{{ request()->routeIs('chef.*') ? 'active' : '' }}">
-            <span class="icon">{{ $chefLabels[$userRole]['icon'] ?? '👤' }}</span>
-            {{ $chefLabels[$userRole]['label'] ?? 'Mes courriers' }}
-        </a>
-
-        <div class="sidebar-section">Consultation</div>
-        <a href="{{ route('suivi.index') }}" class="{{ request()->routeIs('suivi.*') ? 'active' : '' }}">
-            <span class="icon">🔍</span> Suivi du courrier
-        </a>
-
-        @else
-        {{-- ══ MENU STANDARD (accueil, gestionnaire, admin) ══ --}}
+        {{-- ══ COURRIER ARRIVÉ ══ --}}
         <div class="sidebar-section">Courrier Arrivé</div>
+        @if(!$isChef)
         <a href="{{ route('courriers.create') }}" class="{{ request()->routeIs('courriers.create') ? 'active' : '' }}">
             <span class="icon">✉</span> Enregistrer courrier
         </a>
+        @endif
         <a href="{{ route('courriers.arrive') }}" class="{{ request()->routeIs('courriers.arrive') ? 'active' : '' }}">
             <span class="icon">📨</span> Courriers arrivés
         </a>
 
+        {{-- ══ WORKFLOW ══ --}}
         <div class="sidebar-section">Workflow</div>
         <a href="{{ route('reaffectation.index') }}" class="{{ request()->routeIs('reaffectation.*') ? 'active' : '' }}">
             <span class="icon">🔄</span> Réaffectation
@@ -338,6 +327,7 @@ body {
             <span class="icon">📦</span> Retrait
         </a>
 
+        {{-- ══ CONSULTATION ══ --}}
         <div class="sidebar-section">Consultation</div>
         <a href="{{ route('suivi.index') }}" class="{{ request()->routeIs('suivi.*') ? 'active' : '' }}">
             <span class="icon">🔍</span> Suivi du courrier
@@ -345,7 +335,12 @@ body {
         <a href="{{ route('courriers.archived') }}" class="{{ request()->routeIs('courriers.archived') ? 'active' : '' }}">
             <span class="icon">🗄</span> Archives
         </a>
-        @endif
+
+        {{-- ══ EXPORT ══ --}}
+        <div class="sidebar-section">Export</div>
+        <a href="{{ route('export.page') }}" class="{{ request()->routeIs('export.page') ? 'active' : '' }}">
+            <span class="icon">📊</span> Export Excel
+        </a>
 
         <div class="sidebar-user">
             <div class="uname">

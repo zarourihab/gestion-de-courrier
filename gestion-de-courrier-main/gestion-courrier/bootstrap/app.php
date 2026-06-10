@@ -19,9 +19,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin.auth' => \App\Http\Middleware\AdminMiddleware::class,
             'app.auth'   => \App\Http\Middleware\AppAuth::class,
         ]);
-        // ─── Exclure la déconnexion admin du CSRF ───────────────────────
+        // ─── Exclure les déconnexions du CSRF ───────────────────────────
         $middleware->validateCsrfTokens(except: [
             'admin/logout',
+            'logout',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

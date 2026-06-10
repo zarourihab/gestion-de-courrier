@@ -93,15 +93,6 @@ class CourrierController extends Controller
 
     public function index(Request $request)
     {
-        $user  = \Illuminate\Support\Facades\Auth::user();
-        $role  = $user?->role;
-        $chefRoles = ['chef_service', 'chef_subdivision', 'chef_section'];
-
-        // Si c'est un chef : le rediriger vers ses courriers assignés uniquement
-        if ($role && in_array($role, $chefRoles)) {
-            return redirect()->route('chef.index');
-        }
-
         $query = Courrier::query();
 
         if ($request->filled('q')) {
@@ -135,7 +126,46 @@ class CourrierController extends Controller
   
 public function arrive(Request $request)
 {
-    $query = Courrier::whereIn('status', ['en_attente', 'reaffecte'])->with('receptions');
+    $user      = \Illuminate\Support\Facades\Auth::user();
+    $role      = $user?->role;
+    $unite     = $user?->unite;
+    $isAdmin   = session('admin_logged_in');
+    $chefRoles = ['chef_service', 'chef_subdivision', 'chef_section'];
+
+    $query = Courrier::with('receptions');
+
+    if ($isAdmin) {
+        // Admin : voit tout
+        $query->whereIn('status', ['en_attente', 'reaffecte']);
+
+    } elseif ($role === 'gestionnaire') {
+        // Gestionnaire : courriers en_attente sans affectation + réaffectés vers lui
+        $query->where(function ($q) use ($unite) {
+            $q->where(function ($q2) {
+                $q2->where('status', 'en_attente')->whereNull('assigned_role');
+            })->orWhere(function ($q2) use ($unite) {
+                $q2->where('status', 'reaffecte')
+                   ->where('assigned_role', 'gestionnaire')
+                   ->where(function ($q3) use ($unite) {
+                       $q3->whereNull('assigned_unit');
+                       if ($unite) $q3->orWhere('assigned_unit', $unite);
+                   });
+            });
+        });
+
+    } elseif (in_array($role, $chefRoles)) {
+        // Chef : seulement les courriers réaffectés vers son rôle et son unité
+        $query->where('status', 'reaffecte')
+              ->where('assigned_role', $role)
+              ->where(function ($q) use ($unite) {
+                  $q->whereNull('assigned_unit');
+                  if ($unite) $q->orWhere('assigned_unit', $unite);
+              });
+
+    } else {
+        // Accueil / autre : courriers en_attente non encore affectés
+        $query->where('status', 'en_attente')->whereNull('assigned_role');
+    }
 
     if ($request->filled('numero_ordre')) {
         $query->where('numero_ordre', $request->numero_ordre);
@@ -157,8 +187,33 @@ public function arrive(Request $request)
 
     public function archived(Request $request)
     {
-        // Archives = courriers traités, rejetés OU retirés
+        $user      = \Illuminate\Support\Facades\Auth::user();
+        $role      = $user?->role;
+        $unite     = $user?->unite;
+        $isAdmin   = session('admin_logged_in');
+        $chefRoles = ['chef_service', 'chef_subdivision', 'chef_section'];
+
         $query = Courrier::whereIn('status', ['traite', 'retrait'])->with('retrait');
+
+        if (!$isAdmin) {
+            if (in_array($role, $chefRoles)) {
+                // Chef : seulement les courriers traités qu'il a reçus (assigned à son rôle/unité)
+                $query->where('assigned_role', $role)
+                      ->where(function ($q) use ($unite) {
+                          $q->whereNull('assigned_unit');
+                          if ($unite) $q->orWhere('assigned_unit', $unite);
+                      });
+            } elseif ($role === 'gestionnaire') {
+                // Gestionnaire : courriers traités qui lui étaient affectés
+                $query->where(function ($q) use ($unite) {
+                    $q->where('assigned_role', 'gestionnaire')
+                      ->where(function ($q2) use ($unite) {
+                          $q2->whereNull('assigned_unit');
+                          if ($unite) $q2->orWhere('assigned_unit', $unite);
+                      });
+                });
+            }
+        }
 
         if ($request->filled('numero_ordre')) {
             $query->where('numero_ordre', $request->numero_ordre);

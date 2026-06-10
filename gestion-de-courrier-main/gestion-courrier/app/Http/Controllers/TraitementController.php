@@ -35,7 +35,33 @@ class TraitementController extends Controller
         $notFound  = false;
 
         if ($request->filled('numero_ordre') || $request->filled('annee')) {
+            $user      = auth()->user();
+            $role      = $user?->role;
+            $unite     = $user?->unite;
+            $isAdmin   = session('admin_logged_in');
+            $chefRoles = ['chef_service', 'chef_subdivision', 'chef_section'];
+
             $query = Courrier::whereIn('status', self::$statusTraitables);
+
+            // Filtrer par rôle/unité
+            if (!$isAdmin) {
+                if (in_array($role, $chefRoles)) {
+                    $query->where('assigned_role', $role)
+                          ->where(function ($q) use ($unite) {
+                              $q->whereNull('assigned_unit');
+                              if ($unite) $q->orWhere('assigned_unit', $unite);
+                          });
+                } elseif ($role === 'gestionnaire') {
+                    $query->where(function ($q) use ($unite) {
+                        $q->where('assigned_role', 'gestionnaire')
+                          ->where(function ($q2) use ($unite) {
+                              $q2->whereNull('assigned_unit');
+                              if ($unite) $q2->orWhere('assigned_unit', $unite);
+                          })
+                          ->orWhereNull('assigned_role');
+                    });
+                }
+            }
 
             if ($request->filled('numero_ordre')) {
                 $query->where('numero_ordre', $request->numero_ordre);
@@ -132,13 +158,45 @@ class TraitementController extends Controller
 
     public function traiteList()
     {
-        $courriers = Courrier::traite()->with('traitements')->latest()->paginate(20);
-        return view('courriers.index', compact('courriers'))->with('titre', 'Mon courrier traité');
+        $courriers = $this->filtreParRole(Courrier::traite()->with('traitements'))->latest()->paginate(20);
+        return view('courriers.index', compact('courriers'))->with('titre', 'Courriers traités');
     }
 
     public function rejeteList()
     {
-        $courriers = Courrier::rejete()->with('traitements')->latest()->paginate(20);
-        return view('courriers.index', compact('courriers'))->with('titre', 'Mon courrier rejeté');
+        $courriers = $this->filtreParRole(Courrier::rejete()->with('traitements'))->latest()->paginate(20);
+        return view('courriers.index', compact('courriers'))->with('titre', 'Courriers rejetés');
+    }
+
+    private function filtreParRole($query)
+    {
+        $user      = auth()->user();
+        $role      = $user?->role;
+        $unite     = $user?->unite;
+        $isAdmin   = session('admin_logged_in');
+        $chefRoles = ['chef_service', 'chef_subdivision', 'chef_section'];
+
+        if ($isAdmin) return $query;
+
+        if (in_array($role, $chefRoles)) {
+            return $query->where('assigned_role', $role)
+                         ->where(function ($q) use ($unite) {
+                             $q->whereNull('assigned_unit');
+                             if ($unite) $q->orWhere('assigned_unit', $unite);
+                         });
+        }
+
+        if ($role === 'gestionnaire') {
+            return $query->where(function ($q) use ($unite) {
+                $q->where('assigned_role', 'gestionnaire')
+                  ->where(function ($q2) use ($unite) {
+                      $q2->whereNull('assigned_unit');
+                      if ($unite) $q2->orWhere('assigned_unit', $unite);
+                  })
+                  ->orWhereNull('assigned_role');
+            });
+        }
+
+        return $query;
     }
 }

@@ -118,6 +118,7 @@ Route::get('/courriers-archives', [CourrierController::class, 'archived'])->name
 | EXPORT EXCEL / CSV — Selon le rôle de l'utilisateur connecté
 |--------------------------------------------------------------------------
 */
+Route::get('/export',             function () { return view('courriers.export'); })->name('export.page');
 Route::get('/export/general',     [ExportController::class, 'exportGeneral'])->name('export.general');
 Route::get('/export/chef',        [ExportController::class, 'exportChef'])->name('export.chef');
 Route::get('/export/gestionnaire',[ExportController::class, 'exportGestionnaire'])->name('export.gestionnaire');
